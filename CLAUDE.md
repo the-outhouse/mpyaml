@@ -26,8 +26,16 @@ Python, no build step, no dependencies.
   MicroPython's `sys.path`). Tests and `src/main.py` put `src/lib` on the path
   to match.
 - `src/main.py` — demo: parse a small config and print it.
-- `tests/lib/mpyaml/*Test.py` — unittest suite (`tests/PackageTest.py` checks
-  the PyPI packages). `tests/ad-hoc/` is for on-device scripts, listed in
+- `tests/lib/mpyaml/*Test.py` — unittest suite: `ScalarTest` (typing one
+  value), `StructureTest` (mappings, lists, comments, the fixture),
+  `PyyamlParityTest` (agreement with PyYAML, and every intended difference
+  with both results), `UnsupportedTest` (unsupported syntax comes back as
+  literal text), `SafeDumpRoundTripTest` (what PyYAML writes, mpyaml reads
+  back), `KnownBugsTest` (one `expectedFailure` per open bug, asserting the
+  right answer). `tests/fixtures/board.yaml` is a board config in the
+  Outhouse Framework's shape, with invented values: never copy a real board's
+  config in (this repo is public). `tests/PackageTest.py` checks the PyPI
+  packages. `tests/ad-hoc/` is for on-device scripts, listed in
   `tests/ad-hoc/README.md`.
 - `docs/notes/` — background. `docs/todos/` — one sketch per idea with a
   **Status:** line, indexed in `docs/todos/README.md`.
@@ -48,7 +56,13 @@ document's nesting.
 
 Where mpyaml and PyYAML (YAML 1.1) disagree on a plain value, the test suite
 records which behaviour is intended. Don't change one silently: a board's
-config would parse differently after an upgrade.
+config would parse differently after an upgrade. Tests are in Arrange / Act /
+Assert style (`# Arrange`, `# Act`, `# Assert` blocks, merged as `# Act /
+Assert` when they collapse) with `assertEqual(actual, expected)`.
+
+A fixed bug's test in `KnownBugsTest` reports as an "unexpected success": take
+off its `expectedFailure`, move it to the test file it belongs in, and update
+`docs/todos/known-bugs.md`.
 
 ## Commands
 

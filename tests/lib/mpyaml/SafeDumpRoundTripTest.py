@@ -1,0 +1,73 @@
+"""YAML written by PyYAML's safe_dump, read back by mpyaml.
+
+The Outhouse Framework's deploy narrows `secrets.yaml` to one board's section
+on the host, writes it with `yaml.safe_dump(data, default_flow_style=False)`
+(its `tools/deploy/stage.py:filter_secrets`), and the board reads that with
+mpyaml. So `mpyaml.load(safe_dump(x)) == x` is a real contract for secrets:
+WiFi passwords and the like. The values that break it today are in
+KnownBugsTest.
+"""
+import unittest
+
+import mpyaml
+
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
+
+def _round_trip(section):
+    data = {"boiler": section}
+    return mpyaml.load(yaml.safe_dump(data, default_flow_style=False)), data
+
+
+@unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
+class SafeDumpRoundTripTest(unittest.TestCase):
+
+    def test_typical_wifi_section(self):
+        # Arrange
+        section = {"network": {"ssid": "Home Net", "password": "plain123"}}
+
+        # Act
+        result, expected = _round_trip(section)
+
+        # Assert
+        self.assertEqual(result, expected)
+
+    def test_passwords_that_round_trip(self):
+        # Arrange: values safe_dump must quote, and values it leaves plain
+        passwords = [
+            "it's", 'he said "hi"', "a #b", "a: b", "  lead", "trail  ", "- dash",
+            "yes", "null", "0123", "0x1f", "", "@at", "%pct", "*star", "&amp", "!bang",
+            "back\\slash", "{brace}", "[bracket]", "x" * 63,
+        ]
+
+        # Act / Assert
+        for password in passwords:
+            result, expected = _round_trip({"password": password})
+            self.assertEqual(result, expected, repr(password))
+
+    def test_ints_and_null(self):
+        # Arrange
+        section = {"port": 8080, "pin": 0, "n": None}
+
+        # Act
+        result, expected = _round_trip(section)
+
+        # Assert
+        self.assertEqual(result, expected)
+
+    def test_nested_mappings(self):
+        # Arrange
+        section = {"network": {"static": {"ip": "192.0.2.1"}}, "ntp": {"server": "pool"}}
+
+        # Act
+        result, expected = _round_trip(section)
+
+        # Assert
+        self.assertEqual(result, expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

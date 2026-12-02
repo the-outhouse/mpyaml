@@ -1,0 +1,104 @@
+# A board config in the shape the Outhouse Framework's configs take, with
+# invented values. Everything in it parses the same under mpyaml and PyYAML
+# (PyyamlParityTest), so it must stay inside the supported subset: block style
+# only, no on/off/yes/no, no floats.
+utc_offset_hours: 2  # trailing comment after an int
+id: e6614c311b7a3f2d
+trust_key: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
+network:
+  hostname: boiler.example.lan # trailing comment after a string
+  board: W5500-EVB-Pico2
+  use_dhcp: true
+  timeout_s: 30
+  boot_delay_s: 0
+  static:
+    ip: 192.0.2.48
+    subnet: 255.255.255.0
+    gateway: 192.0.2.1
+
+ntp:
+  resync_hour: 3
+  servers:
+    - "0.pool.ntp.org"
+    - "1.pool.ntp.org"
+server:
+  active: true
+  host: "0.0.0.0"
+  port: 80
+  features:
+    - mock_lcd
+    - restart
+    - health
+  no_log:
+    - /api/health
+    - /api/log
+peering:
+  listen_port: 444
+  connections:
+    - expect_env: client
+      subscribe:            # a comment after a key with a block value
+        - command.device
+      offer:
+        - sensor
+        - device
+    - expect_env: busmon
+      offer:
+        - sensor
+log_level: DEBUG
+inputs:
+  - type: switch
+    name: toggle
+    pin: 6
+  - type: switch
+    name: cycle
+    pin: 7
+    longclick: true
+  - type: pir
+    name: hall
+    pin: 8
+    warmup_time: 60
+sensors:
+  - type: dallas
+    pin: 4
+    ticks: 5
+    devices:
+      - name: Tank
+        rom: 0x28ff4c1e00000123
+      - name: Outlet
+        rom: 0x28FF4C1E00000456
+output_devices:
+  - type: onoff
+    name: circulator
+    max_run_time: 150
+    binding:
+      pin: 2
+  - type: lcd-display
+    name: display1
+    rows: 2
+    columns: 16
+    start_page: index
+    pages:
+      - name: index
+        type: special
+        lines:
+          - line: "Boiler Room"
+          - line: "Outhouse V{version}"
+      - name: tank
+        target: device.circulator
+        lines:
+          - "Tank: {sensor.tank.value:.2f}C"
+          - 'Circulator: {device.circulator.status}'
+datasources:
+  - type: websocket
+    name: feed
+    host: boiler.example.lan
+    port: 80
+    path: /api/messages
+    cadence:
+      every: 15m
+    active: false
+controller_vars:
+  lcd_backlight_timeout: 30
+  client_idle_timeout: -1
+  server_host:
+  note: "a # inside quotes is not a comment"
