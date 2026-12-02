@@ -1,0 +1,63 @@
+# mpyaml
+## A minimal YAML parser for MicroPython
+
+MicroPython has no YAML parser, and PyYAML is far too big for a
+microcontroller. mpyaml parses the subset of YAML that config files actually
+use, in one small pure-Python module. It runs on a board and on CPython, so a
+config can be checked on the desktop with the same parser the board will use.
+
+It belongs to Outhouse Framework, where every board's config is YAML. The Outhouse
+Framework is a rapid development framework for a private network of things.  We
+built this component for our own needs, it's minimal, quick and dirty, for us.
+Feel free to use it, but we might not post any more updates unless we need them
+for The Outhouse.
+
+```python
+import mpyaml
+
+with open("config.yaml") as f:
+    cfg = mpyaml.load(f)          # a str works too
+```
+
+## What it parses
+
+- Block mappings and block lists, nested to any depth, including lists of
+  mappings (`- name: tank` followed by more keys)
+- Strings: unquoted, `"double"` or `'single'` quoted (a `#` inside quotes is
+  kept). Quotes are stripped as they are: there are no escape sequences, so
+  `"a\n"` is the backslash and the `n`
+- Integers, including hex (`0x3e`)
+- `true` / `false` / `null` / `~` (also capitalised or in capitals); an empty
+  value is `null`
+- `#` comments, whole-line or trailing; blank lines
+
+Anything else is a string: `192.168.1.1`, `1.2.3`, and also `1.5`, because
+floats aren't parsed.
+
+## What it doesn't
+
+Floats (they come back as strings, above), flow collections (`[a, b]`, `{k: v}`), anchors and aliases (`&`,
+`*`), tags (`!!str`), block scalars (`|`, `>`), multi-document streams, and
+tabs for indentation. Write configs in block style.
+
+## Where it differs from PyYAML
+
+PyYAML follows YAML 1.1, so some plain values come out differently. A bare
+`06:00`, for example, is the integer `360` (base-60) to PyYAML. Every known
+difference is pinned down in the tests.
+
+## Installing
+
+`pip install mpyaml` (once published), then copy the installed `mpyaml/`
+package to the board's `/lib` and `import mpyaml`. The Outhouse Framework's
+deploy does that copy for you.
+
+## Development
+
+```shell
+pip install -r requirements.txt
+python tests/run_tests.py        # unittest suite, on CPython
+python src/main.py               # the demo
+```
+
+MIT licensed.

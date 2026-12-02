@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mpyaml"
+dynamic = ["version"]
+description = "A minimal YAML subset parser for MicroPython config files: block dicts and lists, strings, ints, booleans, null, comments. Pure Python; runs on boards and on CPython."
+readme = "README.md"
+authors = [{ name = "Andy Harrison" }]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: Implementation :: MicroPython",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Text Processing :: Markup",
+]
+
+[project.urls]
+Homepage = "https://github.com/the-outhouse/mpyaml"
+Issues = "https://github.com/the-outhouse/mpyaml/issues"
+
+[tool.hatch.version]
+path = "src/lib/mpyaml/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lib/mpyaml"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src/lib/mpyaml", "README.md", "LICENSE"]

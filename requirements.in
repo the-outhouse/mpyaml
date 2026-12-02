@@ -1,0 +1,4 @@
+# Dev and test tooling only: mpyaml itself has no dependencies.
+pyyaml          # the reference parser the differential tests compare against
+build           # tests/PackageTest.py, publish.yml
+hatchling
