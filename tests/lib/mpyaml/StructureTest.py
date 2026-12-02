@@ -253,6 +253,93 @@ class ListTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, [None, 1])
 
+    # --- a list at its key's indent ("key:" / "- a"), how safe_dump writes lists
+
+    def test_list_at_the_same_indent_as_its_key(self):
+        # Arrange
+        doc = ("items:\n"
+               "- a\n"
+               "- b\n"
+               "after: 1\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, {"items": ["a", "b"], "after": 1})
+
+    def test_list_at_its_keys_indent_inside_a_mapping(self):
+        # Arrange
+        doc = ("outer:\n"
+               "  hosts:\n"
+               "  - a\n"
+               "  - b\n"
+               "  port: 1\n"
+               "end: 2\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, {"outer": {"hosts": ["a", "b"], "port": 1}, "end": 2})
+
+    def test_list_at_its_keys_indent_inside_a_list_item(self):
+        # Arrange
+        doc = ("- name: x\n"
+               "  hosts:\n"
+               "  - a\n"
+               "  port: 1\n"
+               "- name: y\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, [{"name": "x", "hosts": ["a"], "port": 1}, {"name": "y"}])
+
+    def test_list_of_mappings_at_its_keys_indent(self):
+        # Arrange
+        doc = ("items:\n"
+               "- name: x\n"
+               "  sub:\n"
+               "  - a\n"
+               "- name: y\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, {"items": [{"name": "x", "sub": ["a"]}, {"name": "y"}]})
+
+    def test_list_at_its_keys_indent_after_blank_and_comment_lines(self):
+        # Arrange
+        doc = "a:\n\n  # c\n- 1\n- 2\n"
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, {"a": [1, 2]})
+
+    def test_empty_key_does_not_take_the_next_items_dash(self):
+        # Arrange: the "- b" belongs to the outer list, at a shallower indent
+        doc = ("- x: 1\n"
+               "  a:\n"
+               "- b\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, [{"x": 1, "a": None}, "b"])
+
+    def test_empty_key_before_a_sibling_key_with_a_list(self):
+        # Act
+        result = mpyaml.load("a:\nb:\n- 1\n")
+
+        # Assert
+        self.assertEqual(result, {"a": None, "b": [1]})
+
     def test_nested_lists_of_mappings(self):
         # Arrange
         doc = ("pages:\n"
@@ -312,6 +399,57 @@ class CommentTest(unittest.TestCase):
         # Act / Assert
         self.assertEqual(mpyaml.load('a: "x # y"  # z\n'), {"a": "x # y"})
         self.assertEqual(mpyaml.load("a: 'x # y'\n"), {"a": "x # y"})
+
+    def test_hash_without_a_space_before_it_is_not_a_comment(self):
+        # Arrange: YAML starts a comment only at a "#" after whitespace
+        doc = ("password: abc#123\n"
+               "url: http://h/p#frag\n"
+               "c#: 1\n"
+               "list:\n"
+               "  - a#b\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, {"password": "abc#123", "url": "http://h/p#frag", "c#": 1,
+                                  "list": ["a#b"]})
+
+    def test_hash_after_a_tab_is_a_comment(self):
+        # Act
+        result = mpyaml.load("a: x\t# c\n")
+
+        # Assert
+        self.assertEqual(result, {"a": "x"})
+
+    def test_comment_straight_after_the_colon(self):
+        # Act
+        result = mpyaml.load("a: # c\nb: 1\n")
+
+        # Assert
+        self.assertEqual(result, {"a": None, "b": 1})
+
+    def test_apostrophe_inside_a_word_does_not_hide_a_comment(self):
+        # Arrange: a quote only opens a quoted value where a value can start
+        doc = "a: it's  # c\nb: x\"y # c\n"
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, {"a": "it's", "b": 'x"y'})
+
+    def test_hash_inside_single_quotes_with_an_escaped_quote(self):
+        # Arrange: "a" is how safe_dump writes "it's # x"
+        doc = ("a: 'it''s # x'  # c\n"
+               "b:\n"
+               "  - 'a''b' # c\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, {"a": "it's # x", "b": ["a'b"]})
 
     def test_a_comment_after_a_quoted_value_holding_the_other_quote(self):
         # Act

@@ -1,6 +1,6 @@
 # Known bugs
 
-**Status:** open, found 2026-12-02 while writing the first test suite
+**Status:** open, found 2026-12-02 while writing the first test suite. 1 and 2 fixed 2026-12-02
 **Area:** `src/lib/mpyaml/__init__.py`
 **Tests:** `tests/lib/mpyaml/KnownBugsTest.py`, one `expectedFailure` per bug, each asserting the right answer
 
@@ -12,8 +12,8 @@ answer is PyYAML's, or an error where PyYAML raises.
 
 | # | Input | Today | Right | Cause |
 |---|---|---|---|---|
-| 1 | `password: abc#123` | `"abc"` | `"abc#123"` | `_strip_comment` starts a comment at any `#` outside quotes. YAML needs whitespace (or the line start) before it. **Reaches boards today**: an unquoted password or SSID with a `#` is truncated, and `safe_dump` writes `abc#123` unquoted because it's valid YAML. |
-| 2 | `items:` / `- a` / `- b` / `after: 1` (list at the key's indent) | `{"items": None}`, and `after` lost | `{"items": ["a", "b"], "after": 1}` | `_parse_dict` only looks for a block value *deeper* than the key, then breaks out at the `- `, ending the whole mapping. Valid YAML, and **it's how `safe_dump` writes every list**. |
+| 1 | `password: abc#123` | **Fixed.** Was `"abc"` | `"abc#123"` | `_strip_comment` started a comment at any `#` outside quotes; YAML needs whitespace (or the line start) before it. It reached boards: an unquoted password or SSID with a `#` was truncated, and `safe_dump` writes `abc#123` unquoted. The fix also stopped a mid-word apostrophe (`it's`) opening a quote and hiding a comment after it, and made `''` inside single quotes an escaped quote (in `_strip_comment` and `_scalar`), without which `safe_dump`'s `'it''s # x'` lost everything after the `#`. |
+| 2 | `items:` / `- a` / `- b` / `after: 1` (list at the key's indent) | **Fixed.** Was `{"items": None}`, with `after` lost | `{"items": ["a", "b"], "after": 1}` | `_parse_dict` only looked for a block value *deeper* than the key, then broke out at the `- `, ending the whole mapping. It now also takes a list at exactly the key's indent (not a shallower one, which belongs to an outer list). This is how `safe_dump` writes every list. |
 | 3 | `- name:` / `    a: 1` / `  other: 2` | `[{"name": {"a": 1}}]` | `[..., "other": 2]` | `_parse_list`'s "first key has no inline value" branch parses the block but never goes on to the item's other keys. |
 | 4 | `- http://example.org/a`, `- 06:00` | `{"http": "//example.org/a"}`, `{"06": 0}` | the strings | `_is_mapping` is `':' in s`. A mapping needs `": "` or a trailing `":"`. |
 | 5 | `"a:b": 1` | `{'"a': 'b": 1'}` | `{"a:b": 1}` | Keys split at the first `:` with no regard for quotes, and keys are never unquoted. |
@@ -44,8 +44,9 @@ mpyaml (`SafeDumpRoundTripTest`). These break it:
 
 | Value | `safe_dump` writes | Fix here, or in the dumper call |
 |---|---|---|
-| `abc#123` | `abc#123` | here (bug 1) |
-| a list | `hosts:` / `- a` | here (bug 2) |
+| `abc#123` | `abc#123` | **fixed** (bug 1) |
+| `it's # x` | `'it''s # x'` | **fixed** (with bug 1) |
+| a list | `hosts:` / `- a` | **fixed** (bug 2) |
 | `ünïcödé` | `"\xFCn\xEFc\xF6d\xE9"` | dumper: `allow_unicode=True`. Or here: decode double-quoted escapes. |
 | `tab\there` | `"tab\there"` | here: decode double-quoted escapes (`\t`, `\n`, `\\`, `\"`, `\xNN`, `\uNNNN`) |
 | a value past ~80 columns | folded onto the next line | dumper: `width=float("inf")`. Or here: plain multi-line scalars. |
@@ -57,8 +58,8 @@ dumper change now, the parser fixes so hand-written YAML works too.
 
 ## Order
 
-1 and 2 first. 1 can truncate a real password today, and 2 is the shape PyYAML
-writes. Then 3–6, then rejecting malformed input (7–11), which is a behaviour
+1 and 2 are done. 20,000 random printable-ASCII passwords now round-trip
+through `safe_dump` (values short enough not to be folded). Next 3–6, then rejecting malformed input (7–11), which is a behaviour
 change: release it as a minor version and say so. Escapes and `{}`/`[]` after
 that. Keep the parser small (the D1 mini is the tight board): every fix
 should be a few lines, with no regexes.

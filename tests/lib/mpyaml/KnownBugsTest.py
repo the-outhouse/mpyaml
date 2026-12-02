@@ -20,30 +20,6 @@ class KnownBugsTest(unittest.TestCase):
 
     # --- data silently lost or mangled -------------------------------------
 
-    @unittest.expectedFailure
-    def test_hash_without_a_space_before_it_is_not_a_comment(self):
-        # Arrange: YAML starts a comment only at a "#" after whitespace
-        doc = "password: abc#123\n"
-
-        # Act
-        result = mpyaml.load(doc)
-
-        # Assert: today it's "abc"
-        self.assertEqual(result, {"password": "abc#123"})
-
-    @unittest.expectedFailure
-    def test_list_at_the_same_indent_as_its_key(self):
-        # Arrange: valid YAML, and how PyYAML's safe_dump writes every list
-        doc = ("items:\n"
-               "- a\n"
-               "- b\n"
-               "after: 1\n")
-
-        # Act
-        result = mpyaml.load(doc)
-
-        # Assert: today it's {"items": None}, and "after" is lost too
-        self.assertEqual(result, {"items": ["a", "b"], "after": 1})
 
     @unittest.expectedFailure
     def test_sibling_after_a_list_item_key_holding_a_block(self):
@@ -128,15 +104,6 @@ class KnownBugsTest(unittest.TestCase):
 
     @unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
     @unittest.expectedFailure
-    def test_round_trip_hash_in_password(self):
-        # Act: safe_dump writes it unquoted, which is valid YAML
-        result, expected = self._round_trip({"password": "abc#123"})
-
-        # Assert
-        self.assertEqual(result, expected)
-
-    @unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
-    @unittest.expectedFailure
     def test_round_trip_non_ascii(self):
         # Act: without allow_unicode=True safe_dump writes "\xFCn..." escapes
         result, expected = self._round_trip({"password": "ünïcödé"})
@@ -171,14 +138,6 @@ class KnownBugsTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, expected)
 
-    @unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
-    @unittest.expectedFailure
-    def test_round_trip_list(self):
-        # Act: safe_dump writes a list at its key's indent (the bug above)
-        result, expected = self._round_trip({"hosts": ["a", "b"]})
-
-        # Assert
-        self.assertEqual(result, expected)
 
 
 if __name__ == "__main__":

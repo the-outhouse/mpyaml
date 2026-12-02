@@ -133,7 +133,13 @@ class ScalarTest(unittest.TestCase):
         self.assertEqual(_value("'he said \"hi\"'"), 'he said "hi"')
         self.assertEqual(_value('"it\'s"'), "it's")
 
-    def test_no_escape_sequences(self):
+    def test_doubled_single_quote_is_one_quote(self):
+        # Act / Assert: YAML's only escape inside single quotes
+        self.assertEqual(_value("'it''s'"), "it's")
+        self.assertEqual(_value("''''"), "'")
+        self.assertEqual(_value("'x'''"), "x'")
+
+    def test_no_escape_sequences_in_double_quotes(self):
         # Act
         result = _value('"x\\ty"')
 

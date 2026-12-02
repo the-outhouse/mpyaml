@@ -10,7 +10,8 @@ here and lives in its own docs, e.g. its `docs/migration/mpyaml.md`.
 ## Current sketches
 
 - [known-bugs.md](known-bugs.md) — the bugs found while writing the test
-  suite (2026-12-02): data silently lost or mangled (a `#` with no space
-  before it starts a comment, a list at its key's indent is dropped), malformed
-  input accepted, and `safe_dump` output that can't be read back. Each is an
+  suite (2026-12-02): data silently lost or mangled, malformed input
+  accepted, and `safe_dump` output that can't be read back. The two worst
+  (a `#` with no space before it starting a comment, a list at its key's
+  indent being dropped) were fixed the same day. Each is an
   expected failure in `tests/lib/mpyaml/KnownBugsTest.py`.

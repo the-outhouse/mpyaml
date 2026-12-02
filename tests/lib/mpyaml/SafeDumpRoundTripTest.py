@@ -41,6 +41,7 @@ class SafeDumpRoundTripTest(unittest.TestCase):
             "it's", 'he said "hi"', "a #b", "a: b", "  lead", "trail  ", "- dash",
             "yes", "null", "0123", "0x1f", "", "@at", "%pct", "*star", "&amp", "!bang",
             "back\\slash", "{brace}", "[bracket]", "x" * 63,
+            "abc#123", "#lead", "a#", "url#frag x", "it's # not a comment",
         ]
 
         # Act / Assert
@@ -51,6 +52,17 @@ class SafeDumpRoundTripTest(unittest.TestCase):
     def test_ints_and_null(self):
         # Arrange
         section = {"port": 8080, "pin": 0, "n": None}
+
+        # Act
+        result, expected = _round_trip(section)
+
+        # Assert
+        self.assertEqual(result, expected)
+
+    def test_lists(self):
+        # Arrange: safe_dump writes these at the key's own indent
+        section = {"hosts": ["a", "b"], "ports": [80, 443],
+                   "peers": [{"env": "client", "offer": ["sensor", "device"]}]}
 
         # Act
         result, expected = _round_trip(section)

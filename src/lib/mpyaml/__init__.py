@@ -1,8 +1,10 @@
 # mpyaml — minimal YAML parser for MicroPython
 #
 # Supports the subset used in config files:
-#   dicts, lists, nested structures, quoted/unquoted strings,
-#   integers, hex integers (0x3e), booleans, null, inline comments
+#   dicts, lists (indented under their key or at its indent, as PyYAML
+#   writes them), nested structures, quoted/unquoted strings ('' escapes a
+#   quote inside single quotes), integers, hex integers (0x3e), booleans,
+#   null, comments (a # at the line start or after whitespace)
 #
 # Does NOT support: floats, anchors, aliases, tags, block/flow scalars
 # Note: bare values with multiple dots (e.g. 192.168.1.1) are kept as strings
@@ -11,18 +13,32 @@ __version__ = "0.1.0"
 
 
 def _strip_comment(line):
+    # A comment starts at a "#" at the line start or after whitespace, and
+    # not inside quotes: "abc#123" keeps its "#". A quote only opens a
+    # quoted span where a value can start (line start or after whitespace),
+    # so the apostrophe in "it's" doesn't hide a comment after it. Inside
+    # single quotes "''" is an escaped quote, not the end of the span.
     in_quote = False
     qc = None
-    for i, c in enumerate(line):
+    prev = ' '
+    i = 0
+    n = len(line)
+    while i < n:
+        c = line[i]
         if in_quote:
             if c == qc:
-                in_quote = False
-        else:
+                if qc == "'" and i + 1 < n and line[i + 1] == "'":
+                    i += 1
+                else:
+                    in_quote = False
+        elif prev in ' \t':
             if c in ('"', "'"):
                 in_quote = True
                 qc = c
             elif c == '#':
                 return line[:i].rstrip()
+        prev = c
+        i += 1
     return line.rstrip()
 
 
@@ -50,7 +66,9 @@ def _scalar(s):
         return True
     if s in ('false', 'False', 'FALSE'):
         return False
-    if len(s) >= 2 and s[0] in ('"', "'") and s[-1] == s[0]:
+    if len(s) >= 2 and s[0] == "'" and s[-1] == "'":
+        return s[1:-1].replace("''", "'")
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
         return s[1:-1]
     if len(s) > 2 and s[0] == '0' and s[1] in ('x', 'X'):
         try:
@@ -64,6 +82,10 @@ def _scalar(s):
     return s
 
 
+def _is_item(c):
+    return c.startswith('- ') or c == '-'
+
+
 def _is_mapping(s):
     return ':' in s and not (s and s[0] in ('"', "'"))
 
@@ -72,8 +94,7 @@ def _parse_block(lines, i, ind):
     i = _next_nonempty(lines, i)
     if i >= len(lines):
         return None, i
-    c = lines[i].lstrip()
-    if c.startswith('- ') or c == '-':
+    if _is_item(lines[i].lstrip()):
         return _parse_list(lines, i, ind)
     return _parse_dict(lines, i, ind)
 
@@ -92,7 +113,7 @@ def _parse_dict(lines, i, ind):
             i += 1
             continue
         c = line.lstrip()
-        if c.startswith('- '):
+        if _is_item(c):
             break
         if ':' not in c:
             i += 1
@@ -107,6 +128,11 @@ def _parse_dict(lines, i, ind):
             j = _next_nonempty(lines, i)
             if j < len(lines) and _indent(lines[j]) > ind:
                 out[k], i = _parse_block(lines, i, _indent(lines[j]))
+            elif (j < len(lines) and _indent(lines[j]) == ind
+                  and _is_item(lines[j].lstrip())):
+                # a list at the key's own indent ("key:" / "- a"): valid
+                # YAML, and how PyYAML's safe_dump writes every list
+                out[k], i = _parse_list(lines, i, ind)
             else:
                 out[k] = None
     return out, i
@@ -126,7 +152,7 @@ def _parse_list(lines, i, ind):
             i += 1
             continue
         c = line.lstrip()
-        if not (c.startswith('- ') or c == '-'):
+        if not _is_item(c):
             break
         item_str = c[2:].strip() if len(c) > 2 else ''
         i += 1

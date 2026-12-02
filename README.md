@@ -22,22 +22,26 @@ with open("config.yaml") as f:
 ## What it parses
 
 - Block mappings and block lists, nested to any depth, including lists of
-  mappings (`- name: tank` followed by more keys)
-- Strings: unquoted, `"double"` or `'single'` quoted (a `#` inside quotes is
-  kept). Quotes are stripped as they are: there are no escape sequences, so
+  mappings (`- name: tank` followed by more keys). A list can be indented
+  under its key or sit at the key's own indent (`hosts:` then `- a`), which
+  is how PyYAML writes lists
+- Strings: unquoted, `"double"` or `'single'` quoted. Inside single quotes
+  `''` is one `'`, as in YAML. Double quotes have no escape sequences yet, so
   `"a\n"` is the backslash and the `n`
 - Integers, including hex (`0x3e`)
 - `true` / `false` / `null` / `~` (also capitalised or in capitals); an empty
   value is `null`
-- `#` comments, whole-line or trailing; blank lines
+- `#` comments, whole-line or trailing; blank lines. As in YAML, a `#` only
+  starts a comment at the line start or after a space or tab, and never inside
+  quotes, so `password: abc#123` keeps its `#`
 
 Anything else is a string: `192.168.1.1`, `1.2.3`, and also `1.5`, because
 floats aren't parsed.
 
 ## What it doesn't
 
-Floats (they come back as strings, above), flow collections (`[a, b]`, `{k: v}`), anchors and aliases (`&`,
-`*`), tags (`!!str`), block scalars (`|`, `>`), multi-document streams, and
+Floats (they come back as strings, above), flow collections (`[a, b]`,
+`{k: v}`), anchors and aliases (`&`, `*`), tags (`!!str`), block scalars (`|`, `>`), multi-document streams, and
 tabs for indentation. Write configs in block style.
 
 ## Where it differs from PyYAML
