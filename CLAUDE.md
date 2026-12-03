@@ -37,6 +37,9 @@ Python, no build step, no dependencies.
   config in (this repo is public). `tests/PackageTest.py` checks the PyPI
   packages. `tests/ad-hoc/` is for on-device scripts, listed in
   `tests/ad-hoc/README.md`.
+- `tools/compare_pyyaml.py` — CPython dev tool: a table of every value in a
+  YAML file as mpyaml and PyYAML read it, differences marked. Not packaged.
+  Tested by `tests/tools/ComparePyyamlTest.py`.
 - `docs/notes/` — background. `docs/todos/` — one sketch per idea with a
   **Status:** line, indexed in `docs/todos/README.md`.
 
@@ -75,6 +78,7 @@ off its `expectedFailure`, move it to the test file it belongs in, and update
 python tests/run_tests.py        # discovers tests/**/*Test.py
 python tests/run_tests.py -v
 python src/main.py               # desktop demo
+python tools/compare_pyyaml.py FILE [--diff]   # mpyaml vs PyYAML table
 ```
 
 There is no deploy tool here. mpyaml reaches boards as a pip package that

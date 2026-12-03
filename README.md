@@ -74,6 +74,12 @@ deploy does that copy for you.
 pip install -r requirements.txt
 python tests/run_tests.py        # unittest suite, on CPython
 python src/main.py               # the demo
+python tools/compare_pyyaml.py config.yaml   # mpyaml vs PyYAML, value by value
 ```
+
+`tools/compare_pyyaml.py` prints every value in a file with what mpyaml and
+PyYAML each make of it, marking the ones that differ (`--diff` prints only
+those). It exits 1 if anything differs, so it can check a config before it
+goes on a board. Values are printed as they are, so mind secrets.
 
 MIT licensed.
