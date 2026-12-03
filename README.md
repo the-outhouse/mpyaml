@@ -24,7 +24,10 @@ with open("config.yaml") as f:
 - Block mappings and block lists, nested to any depth, including lists of
   mappings (`- name: tank` followed by more keys). A list can be indented
   under its key or sit at the key's own indent (`hosts:` then `- a`), which
-  is how PyYAML writes lists
+  is how PyYAML writes lists. A list item can itself be a list (`- - a`)
+- Keys end at the first `: ` (or a `:` ending the line), so
+  `url: http://h:80/p` and list items like `- 06:00` hold their colons. A
+  key can be quoted (`"a:b": 1`)
 - Strings: unquoted, `"double"` or `'single'` quoted. Inside single quotes
   `''` is one `'`, as in YAML. Double quotes have no escape sequences yet, so
   `"a\n"` is the backslash and the `n`
@@ -47,7 +50,7 @@ tabs for indentation. Write configs in block style.
 ## Where it differs from PyYAML
 
 PyYAML follows YAML 1.1, so some plain values come out differently. A bare
-`06:00`, for example, is the integer `360` (base-60) to PyYAML. Every known
+`16:00`, for example, is the integer `960` (base-60) to PyYAML. Every known
 difference is pinned down in the tests.
 
 ## Installing

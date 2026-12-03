@@ -62,6 +62,13 @@ class LoadTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, {"a": 1, "b": {"c": 2}})
 
+    def test_top_level_scalar(self):
+        # Act
+        result = mpyaml.load("hello\n")
+
+        # Assert
+        self.assertEqual(result, "hello")
+
     def test_version(self):
         # Act / Assert
         self.assertIsInstance(mpyaml.__version__, str)
@@ -152,6 +159,41 @@ class MappingTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, {"url": "http://h:80/p"})
 
+    def test_key_ends_at_the_first_colon_followed_by_a_space(self):
+        # Act
+        result = mpyaml.load("a:b: 1\n")
+
+        # Assert
+        self.assertEqual(result, {"a:b": 1})
+
+    def test_colon_without_a_space_still_splits_a_mapping_line(self):
+        # Act
+        result = mpyaml.load("a:b\n")
+
+        # Assert: PyYAML rejects this; mpyaml has always read it this way
+        self.assertEqual(result, {"a": "b"})
+
+    def test_quoted_key_holding_a_colon(self):
+        # Act
+        result = mpyaml.load('"a:b": 1\n\'c: d\': 2\n')
+
+        # Assert
+        self.assertEqual(result, {"a:b": 1, "c: d": 2})
+
+    def test_quoted_key_with_an_escaped_quote(self):
+        # Act
+        result = mpyaml.load("'it''s': 1\n")
+
+        # Assert
+        self.assertEqual(result, {"it's": 1})
+
+    def test_block_holding_one_plain_value(self):
+        # Act
+        result = mpyaml.load("a:\n  -5\nb:\n  \"x: y\"\n")
+
+        # Assert
+        self.assertEqual(result, {"a": -5, "b": "x: y"})
+
     def test_duplicate_key_last_wins(self):
         # Act
         result = mpyaml.load("a: 1\na: 2\n")
@@ -240,6 +282,67 @@ class ListTest(unittest.TestCase):
 
         # Assert
         self.assertEqual(result, [{"server_host": None}])
+
+    def test_sibling_after_a_list_item_key_holding_a_block(self):
+        # Arrange
+        doc = ("- name:\n"
+               "    a: 1\n"
+               "  other: 2\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, [{"name": {"a": 1}, "other": 2}])
+
+    def test_list_item_key_with_no_value_before_a_sibling(self):
+        # Arrange: "a" lines up with "name", so it's a sibling, not its value
+        doc = ("- name:\n"
+               "  a: 1\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, [{"name": None, "a": 1}])
+
+    def test_list_item_keys_line_up_after_extra_spaces(self):
+        # Act
+        result = mpyaml.load("-   k: 1\n    j: 2\n")
+
+        # Assert
+        self.assertEqual(result, [{"k": 1, "j": 2}])
+
+    def test_list_item_with_a_colon_but_no_space_is_a_string(self):
+        # Arrange: a mapping needs ": " or a trailing ":"
+        doc = ("- http://example.org/a\n"
+               "- 06:00\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, ["http://example.org/a", "06:00"])
+
+    def test_quoted_list_item_holding_a_colon_space_is_a_string(self):
+        # Act
+        result = mpyaml.load('- "a: b"\n')
+
+        # Assert
+        self.assertEqual(result, ["a: b"])
+
+    def test_list_item_that_is_a_list(self):
+        # Arrange
+        doc = ("- - a\n"
+               "  - b\n"
+               "- - k: 1\n"
+               "- c\n")
+
+        # Act
+        result = mpyaml.load(doc)
+
+        # Assert
+        self.assertEqual(result, [["a", "b"], [{"k": 1}], "c"])
 
     def test_bare_dash_takes_the_block_below(self):
         # Act / Assert

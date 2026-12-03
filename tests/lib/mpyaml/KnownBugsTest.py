@@ -18,50 +18,6 @@ except ImportError:
 
 class KnownBugsTest(unittest.TestCase):
 
-    # --- data silently lost or mangled -------------------------------------
-
-
-    @unittest.expectedFailure
-    def test_sibling_after_a_list_item_key_holding_a_block(self):
-        # Arrange
-        doc = ("- name:\n"
-               "    a: 1\n"
-               "  other: 2\n")
-
-        # Act
-        result = mpyaml.load(doc)
-
-        # Assert: today "other" is dropped
-        self.assertEqual(result, [{"name": {"a": 1}, "other": 2}])
-
-    @unittest.expectedFailure
-    def test_list_item_with_a_colon_but_no_space_is_a_string(self):
-        # Arrange: a mapping needs ": " or a trailing ":"
-        doc = ("- http://example.org/a\n"
-               "- 06:00\n")
-
-        # Act
-        result = mpyaml.load(doc)
-
-        # Assert: today [{"http": "//example.org/a"}, {"06": 0}]
-        self.assertEqual(result, ["http://example.org/a", "06:00"])
-
-    @unittest.expectedFailure
-    def test_quoted_key_holding_a_colon(self):
-        # Act
-        result = mpyaml.load('"a:b": 1\n')
-
-        # Assert: today {'"a': 'b": 1'}
-        self.assertEqual(result, {"a:b": 1})
-
-    @unittest.expectedFailure
-    def test_dash_without_a_space_is_a_scalar(self):
-        # Act
-        result = mpyaml.load("a:\n  -5\n")
-
-        # Assert: today {"a": {}}
-        self.assertEqual(result, {"a": -5})
-
     # --- malformed input accepted instead of rejected ----------------------
 
     @unittest.expectedFailure
@@ -87,14 +43,6 @@ class KnownBugsTest(unittest.TestCase):
         # Act / Assert: today {"a": "|"}, its lines skipped as over-indented
         with self.assertRaises(ValueError):
             mpyaml.load("a: |\n  line1\n  line2\n")
-
-    @unittest.expectedFailure
-    def test_top_level_scalar(self):
-        # Act
-        result = mpyaml.load("hello\n")
-
-        # Assert: today {}
-        self.assertEqual(result, "hello")
 
     # --- safe_dump output mpyaml can't read back ---------------------------
 

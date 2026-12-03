@@ -86,16 +86,51 @@ def _is_item(content):
     return content.startswith('- ') or content == '-'
 
 
-def _is_mapping(text):
-    return ':' in text and not (text and text[0] in ('"', "'"))
+def _split_key(text, strict):
+    # Split "key: value" or "key:" into (key, rest), or return None if text
+    # isn't a mapping entry. A key ends at the first ":" followed by
+    # whitespace or the end, so "http://h" and "06:00" aren't keys. A quoted
+    # key runs to its closing quote and is unquoted. Unless strict, "a:b"
+    # (no space) splits at its first colon: PyYAML rejects it in a mapping,
+    # but mpyaml has always read it as {"a": "b"}.
+    n = len(text)
+    if text and text[0] in ('"', "'"):
+        quote_char = text[0]
+        i = 1
+        while i < n:
+            if text[i] == quote_char:
+                if quote_char == "'" and i + 1 < n and text[i + 1] == "'":
+                    i += 1
+                else:
+                    break
+            i += 1
+        after = text[i + 1:].lstrip()
+        if i < n and after[:1] == ':' and (len(after) == 1 or after[1] in ' \t'):
+            return _scalar(text[:i + 1]), after[1:]
+        return None
+    first = i = text.find(':')
+    while i != -1:
+        if i + 1 == n or text[i + 1] in ' \t':
+            return text[:i].strip(), text[i + 1:]
+        i = text.find(':', i + 1)
+    if strict or first == -1:
+        return None
+    return text[:first].strip(), text[first + 1:]
 
 
 def _parse_block(lines, i, block_indent):
     i = _next_nonempty(lines, i)
     if i >= len(lines):
         return None, i
-    if _is_item(lines[i].lstrip()):
+    content = lines[i].lstrip()
+    if _is_item(content):
         return _parse_list(lines, i, block_indent)
+    next_i = _next_nonempty(lines, i + 1)
+    if (_split_key(content, False) is None
+            and (next_i >= len(lines) or _indent(lines[next_i]) < block_indent)):
+        # a block that's one plain value ("a:" / "  -5", or a whole
+        # document that's just "hello")
+        return _scalar(content), i + 1
     return _parse_dict(lines, i, block_indent)
 
 
@@ -115,11 +150,11 @@ def _parse_dict(lines, i, block_indent):
         content = line.lstrip()
         if _is_item(content):
             break
-        if ':' not in content:
+        pair = _split_key(content, False)
+        if pair is None:
             i += 1
             continue
-        key, _, rest = content.partition(':')
-        key = key.strip()
+        key, rest = pair
         value = rest.strip()
         i += 1
         if value:
@@ -155,35 +190,27 @@ def _parse_list(lines, i, block_indent):
         if not _is_item(content):
             break
         item_str = content[2:].strip() if len(content) > 2 else ''
-        i += 1
 
-        next_i = _next_nonempty(lines, i)
-        has_child = next_i < len(lines) and _indent(lines[next_i]) > block_indent
-
-        if not item_str:
-            # bare "-" with sub-block on next lines
-            child, i = _parse_block(lines, i, _indent(lines[next_i])) if has_child else (None, i)
-            out.append(child)
-        elif _is_mapping(item_str):
-            # "- key: value" — dict item with first entry inline
-            key, _, rest = item_str.partition(':')
-            key = key.strip()
-            value = rest.strip()
-            if value:
-                item = {key: _scalar(value)}
-                if has_child:
-                    more, i = _parse_dict(lines, i, _indent(lines[next_i]))
-                    item.update(more)
-            else:
-                # first key has no inline value — sub-block is its value
-                if has_child:
-                    child, i = _parse_block(lines, i, _indent(lines[next_i]))
-                    item = {key: child}
-                else:
-                    item = {key: None}
+        if item_str and (_is_item(item_str) or _split_key(item_str, True) is not None):
+            # "- key: value" is a mapping whose keys line up after the "- "
+            # (and "- - a" a list): blank out the dash and parse it there
+            key_indent = line_indent + len(content) - len(content[1:].lstrip())
+            lines[i] = ' ' * key_indent + item_str
+            item, i = _parse_block(lines, i, key_indent)
             out.append(item)
-        else:
+            continue
+
+        i += 1
+        if item_str:
             out.append(_scalar(item_str))
+            continue
+        # bare "-" with sub-block on next lines
+        next_i = _next_nonempty(lines, i)
+        if next_i < len(lines) and _indent(lines[next_i]) > block_indent:
+            child, i = _parse_block(lines, i, _indent(lines[next_i]))
+        else:
+            child = None
+        out.append(child)
 
     return out, i
 
