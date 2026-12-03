@@ -1,7 +1,7 @@
 # Known bugs
 
-**Status:** open, found 2026-12-02 while writing the first test suite. 1 and 2 fixed 2026-12-02; 3–11 and `{}`/`[]` fixed 2026-12-03, all before 0.1.0. Left: the rest of the
-`safe_dump` table
+**Status:** open, found 2026-12-02 while writing the first test suite. 1 and 2 fixed 2026-12-02; 3–11, `{}`/`[]` and escapes fixed 2026-12-03, all before 0.1.0. Left: folded
+long values, left to the dumper
 **Area:** `src/lib/mpyaml/__init__.py`
 **Tests:** `tests/lib/mpyaml/KnownBugsTest.py`, one `expectedFailure` per bug, each asserting the right answer
 
@@ -48,9 +48,10 @@ mpyaml (`SafeDumpRoundTripTest`). These break it:
 | `abc#123` | `abc#123` | **fixed** (bug 1) |
 | `it's # x` | `'it''s # x'` | **fixed** (with bug 1) |
 | a list | `hosts:` / `- a` | **fixed** (bug 2) |
-| `ünïcödé` | `"\xFCn\xEFc\xF6d\xE9"` | dumper: `allow_unicode=True`. Or here: decode double-quoted escapes. |
-| `tab\there` | `"tab\there"` | here: decode double-quoted escapes (`\t`, `\n`, `\\`, `\"`, `\xNN`, `\uNNNN`) |
-| a value past ~80 columns | folded onto the next line | dumper: `width=float("inf")`. Or here: plain multi-line scalars. |
+| `ünïcödé` | `"\xFCn\xEFc\xF6d\xE9"` | **fixed**: double-quoted escapes are decoded |
+| `tab\there` | `"tab\there"` | **fixed** (all of YAML's escapes, checked against PyYAML) |
+| a value past ~80 columns | folded onto the next line | dumper: `width=float("inf")`. Or here: multi-line scalars. Raises today |
+| a value holding a newline | a single-quoted string over several lines | here only, with multi-line scalars. Raises today |
 | `{}` (an empty section) | `{}` | **fixed**: `{}` and `[]` read as an empty mapping and list, the one bit of flow syntax worth having (`{ }` with a space stays literal text) |
 
 The dumper-side fixes are a one-line change in the Outhouse Framework's
@@ -59,16 +60,19 @@ dumper change now, the parser fixes so hand-written YAML works too.
 
 ## Order
 
-1–11 are done. 20,000 random printable-ASCII passwords now round-trip
-through `safe_dump` (values short enough not to be folded), and so do empty
-sections. All of this lands in 0.1.0, the first release, so no board has
+1–11 are done, and so are escapes and `{}`/`[]`. 50,000 random values over
+a hostile alphabet (quotes, backslashes, `#`, control characters, non-ASCII,
+emoji) round-trip through `safe_dump` with `width=float("inf")`, except the
+2% holding a line break, which raise; none come back wrong. Fixing escapes
+also made an unterminated quote an error: it used to be kept as literal text,
+which let a `safe_dump`ed value with a newline load silently cut short. All of this lands in 0.1.0, the first release, so no board has
 parsed with the old behaviour from a released version. A value long enough
 for `safe_dump` to fold now raises at load instead of being silently cut
 short, so the dumper's `width=float("inf")` matters more.
 
-Next: double-quoted escapes. Leave folded values to the dumper. Keep the
-parser small (the D1 mini is the tight board): every fix should be a few
-lines, with no regexes.
+Left: multi-line scalars, the only way to read a value holding a newline.
+Leave it unless a config needs one. Keep the parser small (the D1 mini is
+the tight board): every fix should be a few lines, with no regexes.
 
 ## For the Outhouse Framework
 
@@ -79,9 +83,15 @@ every YAML file in its repo, all of which load):
   were `{"03": 0}` and are now `"03:00"`, as in PyYAML.
   `CronSchedulerFactory._parse_time` already takes the string; its dict
   branch ("MicroPython yaml.py heuristic for bare HH:MM") is now dead.
-- `filter_secrets` should dump with `width=float("inf")` and
-  `allow_unicode=True` (the `safe_dump` table above). A folded long value
-  now raises at boot rather than loading cut short.
+- `filter_secrets` should dump with `width=float("inf")` (the `safe_dump`
+  table above): a folded long value now raises at boot rather than loading
+  cut short. `allow_unicode=True` is optional now that escapes are decoded,
+  but makes the file smaller and readable.
+- A secret holding a newline makes `safe_dump` write it over several lines,
+  which mpyaml rejects at boot. `filter_secrets` could check for one and fail
+  the deploy with a clear message instead.
+- A double-quoted value with a backslash now means an escape:
+  `"C:\new"` is a newline. None of its configs have one (checked).
 - mpyaml is only needed during boot: `del sys.modules['mpyaml']` and
   `gc.collect()` after the config loads frees the module's code, which is
   worth more heap than any of these fixes cost.

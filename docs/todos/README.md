@@ -15,6 +15,7 @@ here and lives in its own docs, e.g. its `docs/migration/mpyaml.md`.
   (a `#` with no space before it starting a comment, a list at its key's
   indent being dropped) were fixed the same day. 3–11 (list-item mappings,
   colons in values and keys, one-line scalar blocks, and malformed input now
-  raising `ValueError`) and empty `{}`/`[]` were fixed 2026-12-03. What's
-  left is `safe_dump` escapes and folding, each an expected failure in
+  raising `ValueError`), empty `{}`/`[]` and double-quoted escapes were
+  fixed 2026-12-03. What's left is multi-line values (folded long ones, and
+  ones holding a newline), an expected failure in
   `tests/lib/mpyaml/KnownBugsTest.py`.

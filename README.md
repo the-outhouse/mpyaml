@@ -29,8 +29,10 @@ with open("config.yaml") as f:
   `url: http://h:80/p` and list items like `- 06:00` hold their colons. A
   key can be quoted (`"a:b": 1`)
 - Strings: unquoted, `"double"` or `'single'` quoted. Inside single quotes
-  `''` is one `'`, as in YAML. Double quotes have no escape sequences yet, so
-  `"a\n"` is the backslash and the `n`
+  `''` is one `'`, as in YAML. Inside double quotes backslash escapes work as
+  in YAML (`\t`, `\n`, `\"`, `\\`, `\xNN`, `\uNNNN`, `\UNNNNNNNN` and the
+  rest), so `"C:\new"` holds a newline: write `"C:\\new"` or `'C:\new'`.
+  An unterminated quote, or a bad escape, is an error
 - Integers, including hex (`0x3e`)
 - `true` / `false` / `null` / `~` (also capitalised or in capitals); an empty
   value is `null`

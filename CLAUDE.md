@@ -45,8 +45,11 @@ Python, no build step, no dependencies.
 `load(stream)` takes a `str` or anything with `.read()`, splits it into lines
 and recursive-descends on indentation: `_parse_block` looks at the first
 non-empty line and hands off to `_parse_dict` or `_parse_list`; `_scalar`
-types a plain value (quoted string, `true`/`false`, `null`/`~`, int, hex int,
-otherwise a string); `_strip_comment` drops a `#` comment outside quotes.
+types a plain value (quoted string, `true`/`false`, `null`/`~`, `{}`/`[]`,
+int, hex int, otherwise a string), with `_unescape` decoding a double-quoted
+string's backslash escapes; `_strip_comment` drops a `#` comment outside
+quotes, using `_quote_end` (shared with `_split_key`) to find where a quoted
+span ends.
 Malformed input raises `ValueError("line N: ...")` (`_error`) rather than being
 skipped: silently dropping a line of config is the failure to avoid.
 
