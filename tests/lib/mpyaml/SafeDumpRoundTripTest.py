@@ -59,6 +59,16 @@ class SafeDumpRoundTripTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, expected)
 
+    def test_empty_mapping_and_list(self):
+        # Arrange: safe_dump writes these flow-style, as "{}" and "[]"
+        section = {"network": {}, "hosts": [], "nested": {"a": {}}}
+
+        # Act
+        result, expected = _round_trip(section)
+
+        # Assert
+        self.assertEqual(result, expected)
+
     def test_lists(self):
         # Arrange: safe_dump writes these at the key's own indent
         section = {"hosts": ["a", "b"], "ports": [80, 443],

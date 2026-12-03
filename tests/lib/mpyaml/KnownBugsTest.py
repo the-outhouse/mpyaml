@@ -51,15 +51,6 @@ class KnownBugsTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, expected)
 
-    @unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
-    @unittest.expectedFailure
-    def test_round_trip_empty_mapping(self):
-        # Act: safe_dump writes an empty mapping as flow-style "{}"
-        result, expected = self._round_trip({"network": {}})
-
-        # Assert
-        self.assertEqual(result, expected)
-
 
 
 if __name__ == "__main__":

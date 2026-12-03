@@ -1,6 +1,8 @@
 """What unsupported syntax does today: it comes back as its literal text.
 
-That's visible rather than silent (a caller expecting a list gets a string),
+Empty `{}` and `[]` are the exception: they're read as an empty mapping and
+list (StructureTest). That's visible rather than silent (a caller expecting a
+list gets a string),
 but it isn't an error. If mpyaml starts raising on these instead, these tests
 change on purpose. Syntax whose content would otherwise be dropped (block
 scalars, a second document) raises ValueError: see also StructureTest's
@@ -19,6 +21,13 @@ class UnsupportedTest(unittest.TestCase):
 
         # Assert
         self.assertEqual(result, {"a": "[1, 2]"})
+
+    def test_flow_with_space_inside_is_literal_text(self):
+        # Act: only exactly "{}" and "[]" are read; PyYAML reads these empty
+        result = mpyaml.load("a: { }\nb: [ ]\n")
+
+        # Assert
+        self.assertEqual(result, {"a": "{ }", "b": "[ ]"})
 
     def test_flow_mapping_is_literal_text(self):
         # Act

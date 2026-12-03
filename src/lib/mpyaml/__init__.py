@@ -6,7 +6,8 @@
 #   quote inside single quotes), integers, hex integers (0x3e), booleans,
 #   null, comments (a # at the line start or after whitespace)
 #
-# Does NOT support: floats, anchors, aliases, tags, block/flow scalars.
+# Does NOT support: floats, anchors, aliases, tags, block scalars, flow
+# collections other than an empty {} or [].
 # Malformed input (a line that doesn't line up, a line with no key, tab
 # indentation, a block scalar) raises ValueError naming the line.
 # Note: bare values with multiple dots (e.g. 192.168.1.1) are kept as strings
@@ -72,6 +73,12 @@ def _scalar(text):
         return True
     if text in ('false', 'False', 'FALSE'):
         return False
+    # empty flow collections, the only flow syntax read: safe_dump writes an
+    # empty section this way. Anything else in brackets stays literal text.
+    if text == '{}':
+        return {}
+    if text == '[]':
+        return []
     if len(text) >= 2 and text[0] == "'" and text[-1] == "'":
         return text[1:-1].replace("''", "'")
     if len(text) >= 2 and text[0] == '"' and text[-1] == '"':

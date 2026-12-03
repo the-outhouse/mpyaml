@@ -44,7 +44,8 @@ floats aren't parsed.
 ## What it doesn't
 
 Floats (they come back as strings, above), flow collections (`[a, b]`,
-`{k: v}`), anchors and aliases (`&`, `*`), tags (`!!str`), block scalars (`|`, `>`), multi-document streams, plain
+`{k: v}`) other than an empty `{}` or `[]`, anchors and aliases (`&`, `*`),
+tags (`!!str`), block scalars (`|`, `>`), multi-document streams, plain
 values continued onto the next line, and tabs for indentation. Write configs
 in block style.
 

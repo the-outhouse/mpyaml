@@ -194,6 +194,20 @@ class MappingTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, {"a": -5, "b": "x: y"})
 
+    def test_empty_mapping_and_list_values(self):
+        # Act
+        result = mpyaml.load("a: {}\nb: []\nc:\n- {}\n- []\n")
+
+        # Assert
+        self.assertEqual(result, {"a": {}, "b": [], "c": [{}, []]})
+
+    def test_empty_values_are_separate_objects(self):
+        # Act
+        result = mpyaml.load("a: {}\nb: {}\n")
+
+        # Assert
+        self.assertIsNot(result["a"], result["b"])
+
     def test_duplicate_key_last_wins(self):
         # Act
         result = mpyaml.load("a: 1\na: 2\n")

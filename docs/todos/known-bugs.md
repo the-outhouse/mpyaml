@@ -1,6 +1,7 @@
 # Known bugs
 
-**Status:** open, found 2026-12-02 while writing the first test suite. 1 and 2 fixed 2026-12-02; 3–11 fixed 2026-12-03. Left: the `safe_dump` table
+**Status:** open, found 2026-12-02 while writing the first test suite. 1 and 2 fixed 2026-12-02; 3–11 and `{}`/`[]` fixed 2026-12-03, all before 0.1.0. Left: the rest of the
+`safe_dump` table
 **Area:** `src/lib/mpyaml/__init__.py`
 **Tests:** `tests/lib/mpyaml/KnownBugsTest.py`, one `expectedFailure` per bug, each asserting the right answer
 
@@ -50,7 +51,7 @@ mpyaml (`SafeDumpRoundTripTest`). These break it:
 | `ünïcödé` | `"\xFCn\xEFc\xF6d\xE9"` | dumper: `allow_unicode=True`. Or here: decode double-quoted escapes. |
 | `tab\there` | `"tab\there"` | here: decode double-quoted escapes (`\t`, `\n`, `\\`, `\"`, `\xNN`, `\uNNNN`) |
 | a value past ~80 columns | folded onto the next line | dumper: `width=float("inf")`. Or here: plain multi-line scalars. |
-| `{}` (an empty section) | `{}` | here: read `{}` and `[]` as empty containers, the one bit of flow syntax worth having |
+| `{}` (an empty section) | `{}` | **fixed**: `{}` and `[]` read as an empty mapping and list, the one bit of flow syntax worth having (`{ }` with a space stays literal text) |
 
 The dumper-side fixes are a one-line change in the Outhouse Framework's
 `filter_secrets`, and they make the file it writes simpler. Do both: the
@@ -59,12 +60,15 @@ dumper change now, the parser fixes so hand-written YAML works too.
 ## Order
 
 1–11 are done. 20,000 random printable-ASCII passwords now round-trip
-through `safe_dump` (values short enough not to be folded). Raising on
-malformed input is a behaviour change: release it as a minor version and say
-so. A value long enough for `safe_dump` to fold now raises at load instead of
-being silently cut short, so the dumper's `width=float("inf")` matters more.
-Escapes and `{}`/`[]` after that. Keep the parser small (the D1 mini is the tight board): every fix
-should be a few lines, with no regexes.
+through `safe_dump` (values short enough not to be folded), and so do empty
+sections. All of this lands in 0.1.0, the first release, so no board has
+parsed with the old behaviour from a released version. A value long enough
+for `safe_dump` to fold now raises at load instead of being silently cut
+short, so the dumper's `width=float("inf")` matters more.
+
+Next: double-quoted escapes. Leave folded values to the dumper. Keep the
+parser small (the D1 mini is the tight board): every fix should be a few
+lines, with no regexes.
 
 ## For the Outhouse Framework
 
