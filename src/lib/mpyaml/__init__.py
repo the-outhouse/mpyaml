@@ -19,33 +19,33 @@ def _strip_comment(line):
     # so the apostrophe in "it's" doesn't hide a comment after it. Inside
     # single quotes "''" is an escaped quote, not the end of the span.
     in_quote = False
-    qc = None
+    quote_char = None
     prev = ' '
     i = 0
     n = len(line)
     while i < n:
-        c = line[i]
+        char = line[i]
         if in_quote:
-            if c == qc:
-                if qc == "'" and i + 1 < n and line[i + 1] == "'":
+            if char == quote_char:
+                if quote_char == "'" and i + 1 < n and line[i + 1] == "'":
                     i += 1
                 else:
                     in_quote = False
         elif prev in ' \t':
-            if c in ('"', "'"):
+            if char in ('"', "'"):
                 in_quote = True
-                qc = c
-            elif c == '#':
+                quote_char = char
+            elif char == '#':
                 return line[:i].rstrip()
-        prev = c
+        prev = char
         i += 1
     return line.rstrip()
 
 
 def _indent(line):
     n = 0
-    for c in line:
-        if c == ' ':
+    for char in line:
+        if char == ' ':
             n += 1
         else:
             break
@@ -58,129 +58,129 @@ def _next_nonempty(lines, i):
     return i
 
 
-def _scalar(s):
-    s = s.strip()
-    if not s or s in ('null', '~', 'Null', 'NULL'):
+def _scalar(text):
+    text = text.strip()
+    if not text or text in ('null', '~', 'Null', 'NULL'):
         return None
-    if s in ('true', 'True', 'TRUE'):
+    if text in ('true', 'True', 'TRUE'):
         return True
-    if s in ('false', 'False', 'FALSE'):
+    if text in ('false', 'False', 'FALSE'):
         return False
-    if len(s) >= 2 and s[0] == "'" and s[-1] == "'":
-        return s[1:-1].replace("''", "'")
-    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
-        return s[1:-1]
-    if len(s) > 2 and s[0] == '0' and s[1] in ('x', 'X'):
+    if len(text) >= 2 and text[0] == "'" and text[-1] == "'":
+        return text[1:-1].replace("''", "'")
+    if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+        return text[1:-1]
+    if len(text) > 2 and text[0] == '0' and text[1] in ('x', 'X'):
         try:
-            return int(s, 16)
+            return int(text, 16)
         except (ValueError, TypeError):
             pass
     try:
-        return int(s)
+        return int(text)
     except (ValueError, TypeError):
         pass
-    return s
+    return text
 
 
-def _is_item(c):
-    return c.startswith('- ') or c == '-'
+def _is_item(content):
+    return content.startswith('- ') or content == '-'
 
 
-def _is_mapping(s):
-    return ':' in s and not (s and s[0] in ('"', "'"))
+def _is_mapping(text):
+    return ':' in text and not (text and text[0] in ('"', "'"))
 
 
-def _parse_block(lines, i, ind):
+def _parse_block(lines, i, block_indent):
     i = _next_nonempty(lines, i)
     if i >= len(lines):
         return None, i
     if _is_item(lines[i].lstrip()):
-        return _parse_list(lines, i, ind)
-    return _parse_dict(lines, i, ind)
+        return _parse_list(lines, i, block_indent)
+    return _parse_dict(lines, i, block_indent)
 
 
-def _parse_dict(lines, i, ind):
+def _parse_dict(lines, i, block_indent):
     out = {}
     while i < len(lines):
         line = lines[i]
         if not line.strip():
             i += 1
             continue
-        d = _indent(line)
-        if d < ind:
+        line_indent = _indent(line)
+        if line_indent < block_indent:
             break
-        if d > ind:
+        if line_indent > block_indent:
             i += 1
             continue
-        c = line.lstrip()
-        if _is_item(c):
+        content = line.lstrip()
+        if _is_item(content):
             break
-        if ':' not in c:
+        if ':' not in content:
             i += 1
             continue
-        k, _, rest = c.partition(':')
-        k = k.strip()
-        v = rest.strip()
+        key, _, rest = content.partition(':')
+        key = key.strip()
+        value = rest.strip()
         i += 1
-        if v:
-            out[k] = _scalar(v)
+        if value:
+            out[key] = _scalar(value)
         else:
-            j = _next_nonempty(lines, i)
-            if j < len(lines) and _indent(lines[j]) > ind:
-                out[k], i = _parse_block(lines, i, _indent(lines[j]))
-            elif (j < len(lines) and _indent(lines[j]) == ind
-                  and _is_item(lines[j].lstrip())):
+            next_i = _next_nonempty(lines, i)
+            if next_i < len(lines) and _indent(lines[next_i]) > block_indent:
+                out[key], i = _parse_block(lines, i, _indent(lines[next_i]))
+            elif (next_i < len(lines) and _indent(lines[next_i]) == block_indent
+                  and _is_item(lines[next_i].lstrip())):
                 # a list at the key's own indent ("key:" / "- a"): valid
                 # YAML, and how PyYAML's safe_dump writes every list
-                out[k], i = _parse_list(lines, i, ind)
+                out[key], i = _parse_list(lines, i, block_indent)
             else:
-                out[k] = None
+                out[key] = None
     return out, i
 
 
-def _parse_list(lines, i, ind):
+def _parse_list(lines, i, block_indent):
     out = []
     while i < len(lines):
         line = lines[i]
         if not line.strip():
             i += 1
             continue
-        d = _indent(line)
-        if d < ind:
+        line_indent = _indent(line)
+        if line_indent < block_indent:
             break
-        if d != ind:
+        if line_indent != block_indent:
             i += 1
             continue
-        c = line.lstrip()
-        if not _is_item(c):
+        content = line.lstrip()
+        if not _is_item(content):
             break
-        item_str = c[2:].strip() if len(c) > 2 else ''
+        item_str = content[2:].strip() if len(content) > 2 else ''
         i += 1
 
-        j = _next_nonempty(lines, i)
-        cont = j < len(lines) and _indent(lines[j]) > ind
+        next_i = _next_nonempty(lines, i)
+        has_child = next_i < len(lines) and _indent(lines[next_i]) > block_indent
 
         if not item_str:
             # bare "-" with sub-block on next lines
-            val, i = _parse_block(lines, i, _indent(lines[j])) if cont else (None, i)
-            out.append(val)
+            child, i = _parse_block(lines, i, _indent(lines[next_i])) if has_child else (None, i)
+            out.append(child)
         elif _is_mapping(item_str):
             # "- key: value" — dict item with first entry inline
-            k, _, rest = item_str.partition(':')
-            k = k.strip()
-            v = rest.strip()
-            if v:
-                item = {k: _scalar(v)}
-                if cont:
-                    more, i = _parse_dict(lines, i, _indent(lines[j]))
+            key, _, rest = item_str.partition(':')
+            key = key.strip()
+            value = rest.strip()
+            if value:
+                item = {key: _scalar(value)}
+                if has_child:
+                    more, i = _parse_dict(lines, i, _indent(lines[next_i]))
                     item.update(more)
             else:
                 # first key has no inline value — sub-block is its value
-                if cont:
-                    val, i = _parse_block(lines, i, _indent(lines[j]))
-                    item = {k: val}
+                if has_child:
+                    child, i = _parse_block(lines, i, _indent(lines[next_i]))
+                    item = {key: child}
                 else:
-                    item = {k: None}
+                    item = {key: None}
             out.append(item)
         else:
             out.append(_scalar(item_str))
@@ -190,7 +190,7 @@ def _parse_list(lines, i, ind):
 
 def load(stream):
     text = stream.read() if hasattr(stream, 'read') else stream
-    lines = [_strip_comment(ln) for ln in text.split('\n')]
+    lines = [_strip_comment(line) for line in text.split('\n')]
     result, _ = _parse_block(lines, 0, 0)
     return result
 
