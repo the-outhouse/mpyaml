@@ -49,6 +49,19 @@ class SafeDumpRoundTripTest(unittest.TestCase):
             result, expected = _round_trip({"password": password})
             self.assertEqual(result, expected, repr(password))
 
+    def test_values_safe_dump_writes_with_escapes(self):
+        # Arrange: without allow_unicode safe_dump escapes anything non-ASCII,
+        # and it always escapes control characters
+        passwords = [
+            "\u00fcn\u00efc\u00f6d\u00e9", "tab\there", "emoji \U0001F600", "nul\x00bell\x07",
+            "esc\x1b", "nbsp\xa0", 'quote " and \\ backslash \ttab', "\x85",
+        ]
+
+        # Act / Assert
+        for password in passwords:
+            result, expected = _round_trip({"password": password})
+            self.assertEqual(result, expected, repr(password))
+
     def test_ints_and_null(self):
         # Arrange
         section = {"port": 8080, "pin": 0, "n": None}

@@ -139,20 +139,50 @@ class ScalarTest(unittest.TestCase):
         self.assertEqual(_value("''''"), "'")
         self.assertEqual(_value("'x'''"), "x'")
 
-    def test_no_escape_sequences_in_double_quotes(self):
-        # Act
-        result = _value('"x\\ty"')
+    # --- escapes in double quotes ------------------------------------------
 
-        # Assert: stripped as is. PyYAML would make "\t" a tab, see
-        # KnownBugsTest for where that breaks a safe_dump round-trip
-        self.assertEqual(result, "x\\ty")
-
-    def test_unbalanced_quote_is_kept(self):
+    def test_single_character_escapes(self):
         # Act
-        result = _value('"abc')
+        result = _value('"\\0\\a\\b\\t\\n\\v\\f\\r\\e\\ \\"\\/\\\\\\N\\_\\L\\P"')
 
         # Assert
-        self.assertEqual(result, '"abc')
+        self.assertEqual(result, '\x00\x07\b\t\n\x0b\x0c\r\x1b "/\\\x85\xa0\u2028\u2029')
+
+    def test_hex_and_unicode_escapes(self):
+        # Act
+        result = _value('"\\x41\\u00e9\\U0001F600"')
+
+        # Assert
+        self.assertEqual(result, "A\u00e9\U0001F600")
+
+    def test_escaped_backslash_before_a_letter(self):
+        # Act
+        result = _value('"C:\\\\new"')
+
+        # Assert: "\\\\" is one backslash, so the "n" is just an "n"
+        self.assertEqual(result, "C:\\new")
+
+    def test_no_escapes_in_single_quotes_or_plain_values(self):
+        # Act / Assert
+        self.assertEqual(_value("'x\\ty'"), "x\\ty")
+        self.assertEqual(_value("x\\ty"), "x\\ty")
+
+    def test_bad_escape_is_an_error(self):
+        # Act / Assert: an unknown letter, too few hex digits, a bad hex digit
+        for text in ('"\\q"', '"\\x4"', '"\\u12G4"'):
+            with self.assertRaisesRegex(ValueError, "^line 1: bad escape"):
+                _value(text)
+
+    def test_unterminated_quote_is_an_error(self):
+        # Act / Assert: the last also ends in an escaped quote
+        for text in ('"abc', "'abc", "'it''", '"abc\\"'):
+            with self.assertRaisesRegex(ValueError, "^line 1: unterminated quote"):
+                _value(text)
+
+    def test_text_after_the_closing_quote_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 1: unterminated quote"):
+            _value("'a' b")
 
 
 if __name__ == "__main__":

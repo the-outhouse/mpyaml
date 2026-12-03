@@ -182,10 +182,17 @@ class MappingTest(unittest.TestCase):
 
     def test_quoted_key_with_an_escaped_quote(self):
         # Act
-        result = mpyaml.load("'it''s': 1\n")
+        result = mpyaml.load("'it''s': 1\n\"say \\\"hi\\\"\": 2\n")
 
         # Assert
-        self.assertEqual(result, {"it's": 1})
+        self.assertEqual(result, {"it's": 1, 'say "hi"': 2})
+
+    def test_quoted_key_with_an_escape(self):
+        # Act
+        result = mpyaml.load('"a\\tb": 1\n')
+
+        # Assert
+        self.assertEqual(result, {"a\tb": 1})
 
     def test_block_holding_one_plain_value(self):
         # Act
@@ -567,6 +574,13 @@ class CommentTest(unittest.TestCase):
 
         # Assert
         self.assertEqual(result, {"a": "it's # x", "b": ["a'b"]})
+
+    def test_escaped_double_quote_does_not_end_the_quoted_span(self):
+        # Act
+        result = mpyaml.load('a: "x\\" # y"  # c\nb: "z\\\\" # c\n')
+
+        # Assert
+        self.assertEqual(result, {"a": 'x" # y', "b": "z\\"})
 
     def test_a_comment_after_a_quoted_value_holding_the_other_quote(self):
         # Act

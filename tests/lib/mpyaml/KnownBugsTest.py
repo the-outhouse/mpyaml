@@ -26,24 +26,6 @@ class KnownBugsTest(unittest.TestCase):
 
     @unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
     @unittest.expectedFailure
-    def test_round_trip_non_ascii(self):
-        # Act: without allow_unicode=True safe_dump writes "\xFCn..." escapes
-        result, expected = self._round_trip({"password": "ünïcödé"})
-
-        # Assert
-        self.assertEqual(result, expected)
-
-    @unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
-    @unittest.expectedFailure
-    def test_round_trip_tab(self):
-        # Act: safe_dump writes a tab as a "\t" escape
-        result, expected = self._round_trip({"password": "tab\there"})
-
-        # Assert
-        self.assertEqual(result, expected)
-
-    @unittest.skipUnless(yaml, "needs pyyaml (requirements.txt)")
-    @unittest.expectedFailure
     def test_round_trip_long_value(self):
         # Act: safe_dump folds a line past 80 columns onto the next line
         result, expected = self._round_trip({"token": "x" * 100 + " " + "y" * 100})

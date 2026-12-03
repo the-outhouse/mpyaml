@@ -52,6 +52,8 @@ class PyyamlParityTest(unittest.TestCase):
             "a: http://h:80/p\nb: 192.168.1.1\nc: x # c\n",
             "-\n  - a\n-\n  b: 1\n",
             "a: {}\nb: []\nc:\n- {}\n",
+            'a: "t\\tn\\n\\x41\\u00e9\\\\ \\" # x"  # c\n"k\\"ey": 1\n',
+            "a: 'x\\ty'\nb: x\\ty\n",
             "",
             "# only a comment\n",
         ]
