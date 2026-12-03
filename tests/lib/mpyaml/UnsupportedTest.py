@@ -2,8 +2,9 @@
 
 That's visible rather than silent (a caller expecting a list gets a string),
 but it isn't an error. If mpyaml starts raising on these instead, these tests
-change on purpose. Unsupported syntax whose content is *dropped* is a bug, and
-is in KnownBugsTest.
+change on purpose. Syntax whose content would otherwise be dropped (block
+scalars, a second document) raises ValueError: see also StructureTest's
+MalformedTest.
 """
 import unittest
 
@@ -40,12 +41,17 @@ class UnsupportedTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, {"a": "!!str 80"})
 
-    def test_document_markers_are_not_understood(self):
+    def test_leading_document_marker_is_skipped(self):
         # Act
-        result = mpyaml.load("---\na: 1\n")
+        result = mpyaml.load("# c\n---\na: 1\n")
 
-        # Assert: the "---" line has no colon and is skipped
+        # Assert
         self.assertEqual(result, {"a": 1})
+
+    def test_second_document_is_an_error(self):
+        # Act / Assert: a multi-document stream isn't supported
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("a: 1\n---\nb: 2\n")
 
 
 if __name__ == "__main__":

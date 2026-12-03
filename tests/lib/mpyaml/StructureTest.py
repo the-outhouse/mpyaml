@@ -166,12 +166,12 @@ class MappingTest(unittest.TestCase):
         # Assert
         self.assertEqual(result, {"a:b": 1})
 
-    def test_colon_without_a_space_still_splits_a_mapping_line(self):
+    def test_block_holding_a_value_with_colons_but_no_key(self):
         # Act
-        result = mpyaml.load("a:b\n")
+        result = mpyaml.load("a:\n  http://x\nb: 1\n")
 
-        # Assert: PyYAML rejects this; mpyaml has always read it this way
-        self.assertEqual(result, {"a": "b"})
+        # Assert
+        self.assertEqual(result, {"a": "http://x", "b": 1})
 
     def test_quoted_key_holding_a_colon(self):
         # Act
@@ -560,6 +560,80 @@ class CommentTest(unittest.TestCase):
 
         # Assert
         self.assertEqual(result, {"a": "it's"})
+
+
+class MalformedTest(unittest.TestCase):
+    """Input PyYAML rejects raises ValueError naming the line, rather than
+    being skipped: a typo must not silently remove config."""
+
+    def test_over_indented_line_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("a: 1\n   b: 2\nc: 3\n")
+
+    def test_over_indented_list_item_key_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("- a: 1\n    b: 2\n")
+
+    def test_continuation_line_is_an_error(self):
+        # Act / Assert: PyYAML reads ["a - b"], a plain scalar continued onto
+        # the next line; mpyaml doesn't do multi-line scalars
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("- a\n  - b\n")
+
+    def test_line_without_a_colon_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("a: 1\noops\nc: 3\n")
+
+    def test_colon_without_a_space_is_not_a_key(self):
+        # Act / Assert: "b:c" is a plain value, not "b: c"
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("a: 1\nb:c\n")
+
+    def test_list_item_among_mapping_keys_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("a: 1\n- x\n")
+
+    def test_mapping_key_after_a_list_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 3: "):
+            mpyaml.load("- x\n- y\nb: 1\n")
+
+    def test_dedent_past_the_first_line_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 2: "):
+            mpyaml.load("  a: 1\nb: 2\n")
+
+    def test_tab_indentation_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 2: tab"):
+            mpyaml.load("a:\n\tb: 1\n")
+
+    def test_block_scalar_is_an_error(self):
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "^line 1: block scalars"):
+            mpyaml.load("a: |\n  line1\n  line2\n")
+        with self.assertRaisesRegex(ValueError, "^line 2: block scalars"):
+            mpyaml.load("b: 1\nc: >-\n  folded\n")
+        with self.assertRaisesRegex(ValueError, "^line 1: block scalars"):
+            mpyaml.load("- |\n  text\n")
+
+    def test_quoted_block_scalar_indicator_is_a_string(self):
+        # Act
+        result = mpyaml.load("a: '|'\nb: \">\"\n")
+
+        # Assert
+        self.assertEqual(result, {"a": "|", "b": ">"})
+
+    def test_whole_document_indented_is_fine(self):
+        # Act
+        result = mpyaml.load("  a: 1\n  b:\n    c: 2\n")
+
+        # Assert
+        self.assertEqual(result, {"a": 1, "b": {"c": 2}})
 
 
 class FixtureTest(unittest.TestCase):

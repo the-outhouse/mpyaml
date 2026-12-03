@@ -13,6 +13,7 @@ here and lives in its own docs, e.g. its `docs/migration/mpyaml.md`.
   suite (2026-12-02): data silently lost or mangled, malformed input
   accepted, and `safe_dump` output that can't be read back. The two worst
   (a `#` with no space before it starting a comment, a list at its key's
-  indent being dropped) were fixed the same day. 3–6 and 11 (list-item mappings,
-  colons in values and keys, one-line scalar blocks) were fixed 2026-12-03. Each is an
+  indent being dropped) were fixed the same day. 3–11 (list-item mappings,
+  colons in values and keys, one-line scalar blocks, and malformed input now
+  raising `ValueError`) were fixed 2026-12-03. Each is an
   expected failure in `tests/lib/mpyaml/KnownBugsTest.py`.

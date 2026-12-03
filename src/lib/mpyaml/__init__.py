@@ -6,7 +6,9 @@
 #   quote inside single quotes), integers, hex integers (0x3e), booleans,
 #   null, comments (a # at the line start or after whitespace)
 #
-# Does NOT support: floats, anchors, aliases, tags, block/flow scalars
+# Does NOT support: floats, anchors, aliases, tags, block/flow scalars.
+# Malformed input (a line that doesn't line up, a line with no key, tab
+# indentation, a block scalar) raises ValueError naming the line.
 # Note: bare values with multiple dots (e.g. 192.168.1.1) are kept as strings
 
 __version__ = "0.1.0"
@@ -52,6 +54,10 @@ def _indent(line):
     return n
 
 
+def _error(i, message):
+    return ValueError('line %d: %s' % (i + 1, message))
+
+
 def _next_nonempty(lines, i):
     while i < len(lines) and not lines[i].strip():
         i += 1
@@ -82,17 +88,23 @@ def _scalar(text):
     return text
 
 
+def _value(text, i):
+    # A plain value on line i. "|" and ">" start block scalars, which aren't
+    # supported: say so rather than return the indicator as a string.
+    if text[0] in ('|', '>'):
+        raise _error(i, 'block scalars (| and >) are not supported')
+    return _scalar(text)
+
+
 def _is_item(content):
     return content.startswith('- ') or content == '-'
 
 
-def _split_key(text, strict):
+def _split_key(text):
     # Split "key: value" or "key:" into (key, rest), or return None if text
     # isn't a mapping entry. A key ends at the first ":" followed by
-    # whitespace or the end, so "http://h" and "06:00" aren't keys. A quoted
-    # key runs to its closing quote and is unquoted. Unless strict, "a:b"
-    # (no space) splits at its first colon: PyYAML rejects it in a mapping,
-    # but mpyaml has always read it as {"a": "b"}.
+    # whitespace or the end, so "http://h", "06:00" and "a:b" aren't keys. A
+    # quoted key runs to its closing quote and is unquoted.
     n = len(text)
     if text and text[0] in ('"', "'"):
         quote_char = text[0]
@@ -108,14 +120,12 @@ def _split_key(text, strict):
         if i < n and after[:1] == ':' and (len(after) == 1 or after[1] in ' \t'):
             return _scalar(text[:i + 1]), after[1:]
         return None
-    first = i = text.find(':')
+    i = text.find(':')
     while i != -1:
         if i + 1 == n or text[i + 1] in ' \t':
             return text[:i].strip(), text[i + 1:]
         i = text.find(':', i + 1)
-    if strict or first == -1:
-        return None
-    return text[:first].strip(), text[first + 1:]
+    return None
 
 
 def _parse_block(lines, i, block_indent):
@@ -126,11 +136,11 @@ def _parse_block(lines, i, block_indent):
     if _is_item(content):
         return _parse_list(lines, i, block_indent)
     next_i = _next_nonempty(lines, i + 1)
-    if (_split_key(content, False) is None
+    if (_split_key(content) is None
             and (next_i >= len(lines) or _indent(lines[next_i]) < block_indent)):
         # a block that's one plain value ("a:" / "  -5", or a whole
         # document that's just "hello")
-        return _scalar(content), i + 1
+        return _value(content, i), i + 1
     return _parse_dict(lines, i, block_indent)
 
 
@@ -145,21 +155,20 @@ def _parse_dict(lines, i, block_indent):
         if line_indent < block_indent:
             break
         if line_indent > block_indent:
-            i += 1
-            continue
+            raise _error(i, "doesn't line up with the lines above it")
         content = line.lstrip()
         if _is_item(content):
-            break
-        pair = _split_key(content, False)
+            raise _error(i, 'a list item among mapping keys')
+        pair = _split_key(content)
         if pair is None:
-            i += 1
-            continue
+            raise _error(i, 'expected "key: value"')
         key, rest = pair
         value = rest.strip()
-        i += 1
         if value:
-            out[key] = _scalar(value)
+            out[key] = _value(value, i)
+            i += 1
         else:
+            i += 1
             next_i = _next_nonempty(lines, i)
             if next_i < len(lines) and _indent(lines[next_i]) > block_indent:
                 out[key], i = _parse_block(lines, i, _indent(lines[next_i]))
@@ -183,15 +192,14 @@ def _parse_list(lines, i, block_indent):
         line_indent = _indent(line)
         if line_indent < block_indent:
             break
-        if line_indent != block_indent:
-            i += 1
-            continue
+        if line_indent > block_indent:
+            raise _error(i, "doesn't line up with the lines above it")
         content = line.lstrip()
         if not _is_item(content):
             break
         item_str = content[2:].strip() if len(content) > 2 else ''
 
-        if item_str and (_is_item(item_str) or _split_key(item_str, True) is not None):
+        if item_str and (_is_item(item_str) or _split_key(item_str) is not None):
             # "- key: value" is a mapping whose keys line up after the "- "
             # (and "- - a" a list): blank out the dash and parse it there
             key_indent = line_indent + len(content) - len(content[1:].lstrip())
@@ -200,10 +208,11 @@ def _parse_list(lines, i, block_indent):
             out.append(item)
             continue
 
-        i += 1
         if item_str:
-            out.append(_scalar(item_str))
+            out.append(_value(item_str, i))
+            i += 1
             continue
+        i += 1
         # bare "-" with sub-block on next lines
         next_i = _next_nonempty(lines, i)
         if next_i < len(lines) and _indent(lines[next_i]) > block_indent:
@@ -217,8 +226,22 @@ def _parse_list(lines, i, block_indent):
 
 def load(stream):
     text = stream.read() if hasattr(stream, 'read') else stream
-    lines = [_strip_comment(line) for line in text.split('\n')]
-    result, _ = _parse_block(lines, 0, 0)
+    lines = text.split('\n')
+    for i in range(len(lines)):
+        line = lines[i] = _strip_comment(lines[i])
+        line_indent = _indent(line)
+        if line_indent < len(line) and line[line_indent] == '\t':
+            raise _error(i, 'tab in indentation (use spaces)')
+    i = _next_nonempty(lines, 0)
+    if i < len(lines) and lines[i] == '---':
+        # a document start marker: skip it
+        i = _next_nonempty(lines, i + 1)
+    if i >= len(lines):
+        return None
+    result, i = _parse_block(lines, i, _indent(lines[i]))
+    i = _next_nonempty(lines, i)
+    if i < len(lines):
+        raise _error(i, "doesn't line up with the lines above it")
     return result
 
 

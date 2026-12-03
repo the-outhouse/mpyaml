@@ -3,9 +3,10 @@
 Within the supported subset the two must agree. Where they don't, the
 difference is listed here with both results, so that changing either side is
 a decision and not an accident: a board's config would parse differently
-after an upgrade. Every difference below is mpyaml following YAML 1.2 where
-PyYAML follows YAML 1.1. Where mpyaml is simply wrong, the test is in
-KnownBugsTest instead.
+after an upgrade. The differences in plain values are mpyaml following YAML
+1.2 where PyYAML follows YAML 1.1. The rest is input PyYAML rejects and
+mpyaml reads without losing anything (tabs outside indentation). Where mpyaml is simply wrong, the test
+is in KnownBugsTest instead.
 """
 import os
 import unittest
@@ -112,6 +113,27 @@ class PyyamlParityTest(unittest.TestCase):
         # Assert: mpyaml doesn't parse floats
         self.assertEqual(ours, {"a": "1.5"})
         self.assertEqual(theirs, {"a": 1.5})
+
+    # --- input PyYAML rejects and mpyaml accepts ---------------------------
+
+    def _rejected_by_pyyaml(self, doc):
+        with self.assertRaises(yaml.YAMLError):
+            yaml.safe_load(doc)
+        return mpyaml.load(doc)
+
+    def test_tab_inside_a_plain_value(self):
+        # Act
+        ours = self._rejected_by_pyyaml("a: x\ty\n")
+
+        # Assert
+        self.assertEqual(ours, {"a": "x\ty"})
+
+    def test_tab_before_a_whole_line_comment(self):
+        # Act
+        ours = self._rejected_by_pyyaml("a: 1\n\t# comment\nb: 2\n")
+
+        # Assert
+        self.assertEqual(ours, {"a": 1, "b": 2})
 
 
 if __name__ == "__main__":

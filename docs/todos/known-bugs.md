@@ -1,6 +1,6 @@
 # Known bugs
 
-**Status:** open, found 2026-12-02 while writing the first test suite. 1 and 2 fixed 2026-12-02; 3–6 and 11 fixed 2026-12-03
+**Status:** open, found 2026-12-02 while writing the first test suite. 1 and 2 fixed 2026-12-02; 3–11 fixed 2026-12-03. Left: the `safe_dump` table
 **Area:** `src/lib/mpyaml/__init__.py`
 **Tests:** `tests/lib/mpyaml/KnownBugsTest.py`, one `expectedFailure` per bug, each asserting the right answer
 
@@ -15,26 +15,26 @@ answer is PyYAML's, or an error where PyYAML raises.
 | 1 | `password: abc#123` | **Fixed.** Was `"abc"` | `"abc#123"` | `_strip_comment` started a comment at any `#` outside quotes; YAML needs whitespace (or the line start) before it. It reached boards: an unquoted password or SSID with a `#` was truncated, and `safe_dump` writes `abc#123` unquoted. The fix also stopped a mid-word apostrophe (`it's`) opening a quote and hiding a comment after it, and made `''` inside single quotes an escaped quote (in `_strip_comment` and `_scalar`), without which `safe_dump`'s `'it''s # x'` lost everything after the `#`. |
 | 2 | `items:` / `- a` / `- b` / `after: 1` (list at the key's indent) | **Fixed.** Was `{"items": None}`, with `after` lost | `{"items": ["a", "b"], "after": 1}` | `_parse_dict` only looked for a block value *deeper* than the key, then broke out at the `- `, ending the whole mapping. It now also takes a list at exactly the key's indent (not a shallower one, which belongs to an outer list). This is how `safe_dump` writes every list. |
 | 3 | `- name:` / `    a: 1` / `  other: 2` | **Fixed.** Was `[{"name": {"a": 1}}]` | `[..., "other": 2]` | `_parse_list`'s "first key has no inline value" branch parsed the block but never went on to the item's other keys. A `- key: ...` item is now parsed as a mapping at the column after the `- ` (the dash is blanked out and `_parse_dict` takes over), which also fixed `- name:` / `  a: 1` (`a` is a sibling of `name`, not its value) and made `- - a` a nested list instead of the string `"- a"`. |
-| 4 | `- http://example.org/a`, `- 06:00` | **Fixed.** Was `{"http": "//example.org/a"}`, `{"06": 0}` | the strings | `_is_mapping` was `':' in s`. `_split_key` now ends a key at the first `:` followed by whitespace or the line end. In a mapping line `a:b` still reads as `{"a": "b"}` (PyYAML rejects it), so a config written that way doesn't change; it goes with 7–11. |
+| 4 | `- http://example.org/a`, `- 06:00` | **Fixed.** Was `{"http": "//example.org/a"}`, `{"06": 0}` | the strings | `_is_mapping` was `':' in s`. `_split_key` now ends a key at the first `:` followed by whitespace or the line end, everywhere: `a:b` among mapping keys raises, as in PyYAML (it used to read as `{"a": "b"}`). |
 | 5 | `"a:b": 1` | **Fixed.** Was `{'"a': 'b": 1'}` | `{"a:b": 1}` | Keys split at the first `:` with no regard for quotes, and were never unquoted. `_split_key` reads a quoted key to its closing quote. |
-| 6 | `a:` / `  -5` | **Fixed.** Was `{"a": {}}` | `{"a": -5}` | `_parse_block` treated any non-`- ` line as a mapping. A block that is one line with no key is now a scalar. With the lenient `a:b` rule, `a:` / `  http://x` is still `{"a": {"http": "//x"}}`. |
+| 6 | `a:` / `  -5` | **Fixed.** Was `{"a": {}}` | `{"a": -5}` | `_parse_block` treated any non-`- ` line as a mapping. A block that is one line with no key is now a scalar, so `a:` / `  http://x` is `{"a": "http://x"}` too. |
 
 ## Malformed input accepted instead of rejected
 
-PyYAML raises on all of these. mpyaml skips the offending lines, so a typo
-silently removes config:
+PyYAML raises on all of these. mpyaml skipped the offending lines, so a typo
+silently removed config. 7–10 now raise `ValueError("line N: ...")`, checked
+against every config in the Outhouse Framework (all load as before):
 
 | # | Input | Today |
 |---|---|---|
-| 7 | an over-indented line (`a: 1` / `   b: 2`) | skipped (`_parse_dict`'s `line_indent > block_indent` branch). Since the fix for 3, this includes a list item's key indented past the first one (`- a: 1` / `    b: 2`), which used to be merged in |
-| 8 | a line with no colon (`oops`) | skipped |
-| 9 | tab indentation | the tab isn't counted as indentation, so the line moves to the outer level |
-| 10 | a block scalar (`a: \|` + indented lines) | `{"a": "\|"}`, the lines skipped as over-indented |
+| 7 | an over-indented line (`a: 1` / `   b: 2`) | **Fixed.** Was skipped. Also raises: a list item among mapping keys (`a: 1` / `- x`), a key after a top-level list, a line dedented past the document's first line, a plain value continued onto the next line (PyYAML joins them; mpyaml doesn't do multi-line scalars), and a second `---`. A leading `---` is skipped, and a whole document may be indented |
+| 8 | a line with no colon (`oops`) | **Fixed.** Was skipped |
+| 9 | tab indentation | **Fixed.** The tab wasn't counted, so the line moved to the outer level. A tab inside a value or before a whole-line comment is still accepted (PyYAML rejects both; `PyyamlParityTest`) |
+| 10 | a block scalar (`a: \|` + indented lines) | **Fixed.** Was `{"a": "\|"}`, the lines skipped. Any plain value starting `\|` or `>` raises |
 | 11 | a top-level scalar (`hello`) | **Fixed** (with 6). Was `{}`, now `"hello"` |
 
-Fixing 7–10 means raising `ValueError` with the line number. Check the
-Outhouse Framework's configs still load first: they shouldn't hit any of
-these, but they've never been checked.
+A bug here is fixed here, not kept because the Outhouse Framework might
+depend on it: what it needs to change is noted below, for its side.
 
 ## `safe_dump` output mpyaml can't read back
 
@@ -58,8 +58,26 @@ dumper change now, the parser fixes so hand-written YAML works too.
 
 ## Order
 
-1–6 and 11 are done. 20,000 random printable-ASCII passwords now round-trip
-through `safe_dump` (values short enough not to be folded). Next is rejecting malformed input (7–10, and `a:b` in a mapping), which is a behaviour
-change: release it as a minor version and say so. Escapes and `{}`/`[]` after
-that. Keep the parser small (the D1 mini is the tight board): every fix
+1–11 are done. 20,000 random printable-ASCII passwords now round-trip
+through `safe_dump` (values short enough not to be folded). Raising on
+malformed input is a behaviour change: release it as a minor version and say
+so. A value long enough for `safe_dump` to fold now raises at load instead of
+being silently cut short, so the dumper's `width=float("inf")` matters more.
+Escapes and `{}`/`[]` after that. Keep the parser small (the D1 mini is the tight board): every fix
 should be a few lines, with no regexes.
+
+## For the Outhouse Framework
+
+Found while fixing these, for its side to tidy up (checked 2026-12-03 against
+every YAML file in its repo, all of which load):
+
+- Bug 4's fix changes `cron` `times` entries written as bare `- 03:00`: they
+  were `{"03": 0}` and are now `"03:00"`, as in PyYAML.
+  `CronSchedulerFactory._parse_time` already takes the string; its dict
+  branch ("MicroPython yaml.py heuristic for bare HH:MM") is now dead.
+- `filter_secrets` should dump with `width=float("inf")` and
+  `allow_unicode=True` (the `safe_dump` table above). A folded long value
+  now raises at boot rather than loading cut short.
+- mpyaml is only needed during boot: `del sys.modules['mpyaml']` and
+  `gc.collect()` after the config loads frees the module's code, which is
+  worth more heap than any of these fixes cost.

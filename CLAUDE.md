@@ -27,11 +27,11 @@ Python, no build step, no dependencies.
   to match.
 - `src/main.py` — demo: parse a small config and print it.
 - `tests/lib/mpyaml/*Test.py` — unittest suite: `ScalarTest` (typing one
-  value), `StructureTest` (mappings, lists, comments, the fixture),
-  `PyyamlParityTest` (agreement with PyYAML, and every intended difference
-  with both results), `UnsupportedTest` (unsupported syntax comes back as
-  literal text), `SafeDumpRoundTripTest` (what PyYAML writes, mpyaml reads
-  back), `KnownBugsTest` (one `expectedFailure` per open bug, asserting the
+  value), `StructureTest` (mappings, lists, comments, malformed input, the
+  fixture), `PyyamlParityTest` (agreement with PyYAML, and every intended
+  difference with both results), `UnsupportedTest` (what unsupported syntax
+  does: literal text, or an error where content would be lost),
+  `SafeDumpRoundTripTest` (what PyYAML writes, mpyaml reads back), `KnownBugsTest` (one `expectedFailure` per open bug, asserting the
   right answer). `tests/fixtures/board.yaml` is a board config in the
   Outhouse Framework's shape, with invented values: never copy a real board's
   config in (this repo is public). `tests/PackageTest.py` checks the PyPI
@@ -47,6 +47,8 @@ and recursive-descends on indentation: `_parse_block` looks at the first
 non-empty line and hands off to `_parse_dict` or `_parse_list`; `_scalar`
 types a plain value (quoted string, `true`/`false`, `null`/`~`, int, hex int,
 otherwise a string); `_strip_comment` drops a `#` comment outside quotes.
+Malformed input raises `ValueError("line N: ...")` (`_error`) rather than being
+skipped: silently dropping a line of config is the failure to avoid.
 
 The supported subset is listed in `README.md`. Keep the README, this file and
 the tests in step when it changes. It must stay small and allocation-light:

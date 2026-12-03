@@ -44,8 +44,14 @@ floats aren't parsed.
 ## What it doesn't
 
 Floats (they come back as strings, above), flow collections (`[a, b]`,
-`{k: v}`), anchors and aliases (`&`, `*`), tags (`!!str`), block scalars (`|`, `>`), multi-document streams, and
-tabs for indentation. Write configs in block style.
+`{k: v}`), anchors and aliases (`&`, `*`), tags (`!!str`), block scalars (`|`, `>`), multi-document streams, plain
+values continued onto the next line, and tabs for indentation. Write configs
+in block style.
+
+Flow collections, anchors and tags come back as their literal text. The rest,
+and malformed input (a line that doesn't line up with the ones above it, a
+line with no `key:`), raise `ValueError` naming the line, so a typo stops the
+load instead of silently dropping config. A leading `---` is fine.
 
 ## Where it differs from PyYAML
 

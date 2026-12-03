@@ -18,32 +18,6 @@ except ImportError:
 
 class KnownBugsTest(unittest.TestCase):
 
-    # --- malformed input accepted instead of rejected ----------------------
-
-    @unittest.expectedFailure
-    def test_over_indented_line_is_an_error(self):
-        # Act / Assert: today "b" is skipped
-        with self.assertRaises(ValueError):
-            mpyaml.load("a: 1\n   b: 2\nc: 3\n")
-
-    @unittest.expectedFailure
-    def test_line_without_a_colon_is_an_error(self):
-        # Act / Assert: today it's skipped
-        with self.assertRaises(ValueError):
-            mpyaml.load("a: 1\noops\nc: 3\n")
-
-    @unittest.expectedFailure
-    def test_tab_indentation_is_an_error(self):
-        # Act / Assert: today {"a": None, "b": 1}, as if b were top-level
-        with self.assertRaises(ValueError):
-            mpyaml.load("a:\n\tb: 1\n")
-
-    @unittest.expectedFailure
-    def test_block_scalar_is_an_error(self):
-        # Act / Assert: today {"a": "|"}, its lines skipped as over-indented
-        with self.assertRaises(ValueError):
-            mpyaml.load("a: |\n  line1\n  line2\n")
-
     # --- safe_dump output mpyaml can't read back ---------------------------
 
     def _round_trip(self, section):
